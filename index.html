@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="zh-Hant"><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#114b42"><title>一起記 ｜ 共享帳本</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#f2f6f3;color:#173f38;font:16px Arial,"Microsoft JhengHei",sans-serif;max-width:1040px;padding:16px 14px 80px}
+header,.row,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{margin:4px 0 18px}h1,h2,p{margin:0}h1{font-size:22px;letter-spacing:1px}h2{font-size:18px}small,label,p{font-size:14px;color:#537069;line-height:1.7}
+button,input,select{font:inherit;color:inherit;background:#fff;border:none;border-radius:12px;min-height:44px;padding:10px;min-width:0}
+button{cursor:pointer;font-weight:bold;touch-action:manipulation}button:hover{filter:brightness(.95)}button:disabled{opacity:.5}
+input,select{width:100%;border:1px solid #d3dfda;margin:4px 0 12px}label,.wide{display:block;width:100%}
+.primary,nav .on,.grid button.on{background:#116c59;color:white}
+article,dialog{background:white;border:none;border-radius:21px;padding:18px;box-shadow:0 4px 20px #0b453909;color:inherit;margin-bottom:14px}
+dialog{margin:auto;width:min(94%,430px);max-height:90dvh}dialog::backdrop{background:#062d2866}
+.hero{color:white;background:radial-gradient(circle at 95% -25%,#fff1 0 26%,transparent 26% 32%,#fff1 32% 44%,transparent 44%),linear-gradient(110deg,#103f39,#177665);padding:22px}
+.hero strong{display:block;font-size:clamp(26px,7vw,40px);margin:8px 0 18px;overflow-wrap:anywhere}.hero small{color:#c7ede1}
+.hero b{display:block;margin-top:4px;font-size:19px}.hero .row{justify-content:start;gap:12%}
+nav{margin:14px 0;background:#e3ece7;border-radius:15px;padding:4px}nav button{background:transparent;flex:1}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;margin-top:12px;gap:3px}
+.grid button{padding:4px 0;height:48px;font-weight:normal;background:#f7faf8}
+.grid button.today{box-shadow:inset 0 0 0 1.5px #1c977c}
+i{display:block;height:6px;margin-top:4px}i span{display:inline-block;vertical-align:top;width:6px;height:6px;border-radius:50%;margin:0 1px;background:#ef9169}i span.in{background:#58c6a2}
+.line{width:100%;padding:14px 0;text-align:left;border-bottom:1px solid #ecf1ee;border-radius:0;overflow-wrap:anywhere}.line b{white-space:nowrap}
+.line small{display:block;font-weight:400}.neg{color:#bb5033}.pos{color:#08795e}
+.blank{text-align:center;padding:32px 0}.muted{background:#edf4ef;font-size:14px}
+#gate{max-width:410px;margin:10vh auto;text-align:center;padding:32px 20px}#gate p{margin:15px 0 24px}
+#badge{font-size:13px}#bars section{margin:16px 0}section div{height:12px;border-radius:8px;margin-top:5px;background:#eaf1ec}section div div{background:#209177}
+[hidden]{display:none!important}@media(min-width:760px){#calendar{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;align-items:start}.grid button{height:65px}body{padding:28px}article{padding:24px}}
+@media(max-width:410px){article{padding:13px}.grid{gap:2px}.hero b{font-size:16px}button{padding:8px}.hero .row{gap:6%}}
+</style>
+<header><h1>◩ 一起記</h1><span id="badge"></span><button id="account" hidden>帳本設定</button></header>
+<article id="gate"><svg width="92" height="88" viewBox="0 0 92 88"><rect x="7" y="9" width="65" height="72" rx="12" fill="#10594b"/><path d="M21 10V80M32 28H59M32 40H49" stroke="#b3e6ca" stroke-width="4"/><circle cx="66" cy="60" r="22" fill="#fac774"/><path d="M56 60H76M66 50V70" stroke="#69431b" stroke-width="4"/></svg>
+<h2>共享生活帳本</h2><p id="msg">正在連線至 Firebase…</p>
+<button hidden class="wide primary" id="login">使用 Google 登入</button>
+<div hidden id="join"><label>將成員代碼交給帳本擁有者<input readonly id="uid"></label><button id="copy">複製代碼</button><button id="exit">登出</button></div></article>
+<main hidden id="app">
+<article class="hero"><small>帳戶餘額 · 全部紀錄</small><strong id="balance"></strong>
+<div class="row"><div><small id="inc"></small><b id="plus"></b></div><div><small id="exp"></small><b id="minus"></b></div></div></article>
+<nav><button class="on">月曆</button><button>搜尋</button><button>月報</button></nav>
+<div id="calendar"><article><div class="row"><button aria-label="上個月" id="prev">❮</button><h2 id="month"></h2><button class="muted" id="now">今天</button><button aria-label="下個月" id="next">❯</button></div>
+<div class="grid" id="days"></div><p style="margin-top:12px;text-align:center"><i style="display:inline-block"><span></span></i> 支出　<i style="display:inline-block"><span class="in"></span></i> 收入</p></article>
+<article><div class="row"><h2 id="day"></h2><button class="primary" id="add">＋ 記一筆</button></div><div id="items"></div></article></div>
+<article hidden id="search"><input type="search" id="query" placeholder="搜尋備註、類別、金額或日期" aria-label="搜尋全部紀錄"><div class="row"><small id="count"></small><button class="muted" id="export">匯出 Excel</button></div><div id="results"></div></article>
+<article hidden id="report"><h2>每月收支比較</h2><br><div class="row"><label>起日<input type="date" id="from"></label><label>迄日<input type="date" id="to"></label></div>
+<div class="row"><select aria-label="收支" id="side"><option>支出</option><option>收入</option></select><select aria-label="類別" id="filter"></select></div><div id="bars"></div></article>
+</main>
+<dialog id="editor"><form id="form"><div class="row"><h2 id="title"></h2><button type="button" onclick="this.closest('dialog').close()">✕</button></div>
+<div class="row"><label>收支<select id="kind"><option>支出</option><option>收入</option></select></label><label>類別<select id="cat"></select></label></div>
+<label>金額（新臺幣）<input type="number" inputmode="numeric" min="1" max="999999999" required id="amount" placeholder="0"></label>
+<label>日期<input type="date" required id="date" min="1000-01-01" max="9999-12-31"></label>
+<label>備註<input maxlength="200" id="note" placeholder="例如：午餐、車票"></label>
+<div class="row"><button type="button" class="neg" id="del">刪除</button><button class="primary wide" id="save">儲存</button></div></form></dialog>
+<dialog id="settings"><div class="row"><h2>帳本設定</h2><button onclick="this.closest('dialog').close()">✕</button></div><p id="me"></p>
+<div id="admin" hidden><label>期初餘額（不列入收入）<input type="number" id="initial" min="-999999999" max="999999999" required></label><button class="muted" id="set">更新餘額</button><hr>
+<label>新增共享成員<input id="invite" placeholder="貼上對方登入後的成員代碼"></label><button class="primary" id="allow">授權查看及編修</button><div id="members"></div></div><br><button class="wide muted" id="logout">登出帳本</button></dialog>
+<script>
+const $=id=>document.getElementById(id),pad=n=>String(n).padStart(2,'0'),money=n=>n.toLocaleString('zh-TW')
+function today(){let d=new Date();return [d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-')}
+function move(m,n){let [y,k]=m.split('-').map(Number),d=new Date(y,k-1+n,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)}
+const cats=['食','衣','住宿/水/電','日用品','學校/教育','交通','其他','薪資','獎金','零用錢']
+let selected=today(),rows=[],opening=0,editing,db,user,connected=false
+function totals(list){return list.reduce(([a,b],r)=>r.amount>0?[a+r.amount,b]:[a,b-r.amount],[0,0])}
+function matches(q){return rows.filter(r=>[r.date,r.note,r.category,Math.abs(r.amount),r.amount>0?'收入':'支出'].join(' ').toLowerCase().includes(q.trim().toLowerCase()))}
+function monthly(start,end,category,income){
+ let sums=new Map()
+ if(!start||!end||start>end)return sums
+ for(let m=start.slice(0,7);m<=end.slice(0,7);m=move(m,1)){sums.set(m,0);if(m===end.slice(0,7))break}
+ for(let r of rows)if(r.date>=start&&r.date<=end&&(!category||r.category===category)&&(r.amount>0)===income){
+ let m=r.date.slice(0,7);sums.set(m,sums.get(m)+Math.abs(r.amount))}
+ return sums
+}
+function list(id,data){
+ let box=$(id);box.replaceChildren()
+ if(!data.length)box.innerHTML='<p class="blank">'+(id==='items'?'這天還沒有紀錄':'沒有符合的紀錄')+'</p>'
+ for(let r of data){
+ let el=document.createElement('button');el.className='line'
+ el.innerHTML='<span><span></span><small></small></span><b></b>'
+ el.firstChild.firstChild.textContent=r.note||r.category
+ el.querySelector('small').textContent=r.date+' · '+r.category
+ el.lastChild.textContent=(r.amount>0?'+':'')+money(r.amount);el.lastChild.className=r.amount>0?'pos':'neg'
+ el.onclick=()=>edit(r);box.append(el)}
+}
+function search(){let data=matches($('query').value),[a,b]=totals(data);$('count').textContent=data.length+' 筆 · 淨額 '+money(a-b);list('results',data)}
+function report(){
+ let data=monthly($('from').value,$('to').value,$('filter').value,!!$('side').selectedIndex)
+ let peak=Math.max(1,...data.values()),sum=[...data.values()].reduce((a,b)=>a+b,0)
+ $('bars').innerHTML=data.size?'<b>區間合計 NT$ '+money(sum)+'</b>':'請確認起訖日期'
+ for(let [m,v] of data){let s=document.createElement('section');s.innerHTML='<p class="row">'+m+'<b>'+money(v)+'</b></p><div><div style="width:'+100*v/peak+'%"></div></div>';$('bars').append(s)}
+}
+function render(){
+ let m=selected.slice(0,7),[y,k]=m.split('-').map(Number),data=rows.filter(r=>r.date.startsWith(m))
+ let [a,b]=totals(data),[allIn,allOut]=totals(rows)
+ $('balance').textContent='NT$ '+money(opening+allIn-allOut)
+ $('plus').textContent='＋'+money(a);$('minus').textContent='−'+money(b)
+ $('inc').textContent=k+' 月收入';$('exp').textContent=k+' 月支出'
+ $('month').textContent=y+' 年 '+k+' 月';$('day').textContent=k+' 月 '+Number(selected.slice(-2))+' 日'
+ let grid=$('days');grid.innerHTML=[...'日一二三四五六'].map(x=>'<small>'+x+'</small>').join('')+'<div></div>'.repeat(new Date(y,k-1,1).getDay())
+ for(let n=1;n<=new Date(y,k,0).getDate();n++){
+ let date=m+'-'+pad(n),btn=document.createElement('button'),[i,o]=totals(data.filter(r=>r.date===date))
+ btn.className=(date===selected?'on ':'')+(date===today()?'today':'')
+ btn.innerHTML=n+'<i>'+(o?'<span></span>':'')+(i?'<span class="in"></span>':'')+'</i>'
+ btn.onclick=()=>{selected=date;render();if(!i&&!o)edit()};grid.append(btn)}
+ list('items',data.filter(r=>r.date===selected))
+ if(!$('search').hidden)search();if(!$('report').hidden)report()
+}
+function edit(r){
+ editing=r;$('title').textContent=r?'編輯紀錄':'記一筆'
+ $('date').value=r?.date||selected;$('note').value=r?.note||'';$('amount').value=r?Math.abs(r.amount):''
+ $('kind').selectedIndex=r?.amount>0?1:0;$('cat').value=r?.category||'食';$('del').hidden=!r
+ $('editor').showModal();$('amount').focus()
+}
+function page(i){document.querySelectorAll('nav button').forEach((b,j)=>{b.classList.toggle('on',i===j);$(['calendar','search','report'][j]).hidden=i!==j});render()}
+document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>page(i))
+for(let id of ['cat','filter'])$(id).innerHTML=(id==='filter'?'<option value="">全部類別</option>':'')+cats.map(x=>'<option>'+x+'</option>').join('')
+$('from').value=move(selected.slice(0,7),-5)+'-01';$('to').value=selected
+$('kind').onchange=()=>$('cat').value=$('kind').selectedIndex?'薪資':'食'
+$('report').onchange=report;$('query').oninput=search
+$('prev').onclick=()=>{selected=move(selected,-1)+'-01';render()}
+$('next').onclick=()=>{selected=move(selected,1)+'-01';render()}
+$('now').onclick=()=>{selected=today();render()}
+$('add').onclick=()=>edit()
+async function guard(fn){
+ if(!connected)return alert('尚未連線，請稍後再試')
+ try{await fn()}catch(e){alert('未完成：'+e.message)}
+}
+async function write(remove){
+ if(remove&&!confirm('確定刪除這筆紀錄？'))return
+ let r=editing,data=remove?null:{amount:Number($('amount').value)*($('kind').selectedIndex?1:-1),note:$('note').value.trim(),category:$('cat').value,date:$('date').value,author:user.email}
+ $('save').disabled=$('del').disabled=true
+ await guard(async()=>{
+ let ref=db.ref('ledger/entries')
+ if(!r)await ref.push(data)
+ else{
+ let result=await ref.child(r.id).transaction(old=>old&&Object.keys(old).every(k=>old[k]===r[k])?data:undefined,undefined,false)
+ if(!result.committed)throw Error('這筆紀錄已變更，請關閉後重新檢視')}
+ if(data)selected=data.date
+ $('editor').close();render()})
+ $('save').disabled=$('del').disabled=false
+}
+$('form').onsubmit=e=>{e.preventDefault();write(false)}
+$('del').onclick=()=>write(true)
+$('account').onclick=()=>{$('initial').value=opening;$('settings').showModal()}
+$('set').onclick=()=>{if($('initial').reportValidity())guard(async()=>{await db.ref('ledger/opening').set(Number($('initial').value));$('settings').close()})}
+$('allow').onclick=()=>guard(async()=>{
+ let id=$('invite').value.trim()
+ if(!/^[a-zA-Z0-9_-]{20,128}$/.test(id)||id===user.uid)throw Error('請確認對方的成員代碼')
+ if(confirm('授權 '+id+' 查看、匯出及編修全部帳務？')){await db.ref('members/'+id).set(true);$('invite').value=''}
+})
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(user.uid);$('copy').textContent='已複製'}catch{$('uid').select()}}
+function library(src){return new Promise((ok,fail)=>{let s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>fail(Error('套件載入失敗，請重新整理'));document.head.append(s)})}
+$('export').onclick=async()=>{
+ let data=matches($('query').value)
+ if(!data.length)return alert('沒有可匯出的紀錄')
+ try{
+ if(!window.ExcelJS)await library('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js')
+ let book=new ExcelJS.Workbook(),sheet=book.addWorksheet('收支明細',{views:[{state:'frozen',ySplit:1}]})
+ sheet.columns=['日期','月份','類別','收入','支出','淨額','備註','最後編修帳號'].map((header,i)=>({header,width:[15,12,20,16,16,16,40,32][i]}))
+ for(let r of data)sheet.addRow([new Date(r.date+'T00:00:00Z'),r.date.slice(0,7),r.category,Math.max(0,r.amount),Math.max(0,-r.amount),r.amount,r.note,r.author])
+ sheet.getColumn(1).numFmt='yyyy-mm-dd';for(let i of [4,5,6])sheet.getColumn(i).numFmt='#,##0'
+ sheet.getRow(1).font={bold:true,color:{argb:'FFFFFFFF'}};sheet.getRow(1).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF116C59'}}
+ sheet.autoFilter='A1:H1'
+ let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([await book.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));link.download='收支明細-'+today()+'.xlsx';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+ }catch(e){alert(e.message)}
+}
+function lock(message){
+ $('app').hidden=$('account').hidden=$('admin').hidden=true;$('gate').hidden=false;$('msg').textContent=message
+ $('settings').close();$('editor').close();rows=[];opening=0;render();$('results').replaceChildren();$('bars').replaceChildren();$('members').replaceChildren()
+}
+async function start(){
+ for(let name of ['app','auth','database'])await library('https://www.gstatic.com/firebasejs/10.14.1/firebase-'+name+'-compat.js')
+ firebase.initializeApp({apiKey:'AIzaSyAv_vkRFCYPE5BjIjafAgWuDwMUUxvXMvk',authDomain:'paul-shared-ledger.firebaseapp.com',projectId:'paul-shared-ledger',appId:'1:232146255680:web:61f88cabe47cf2b9c444a5',databaseURL:'https://paul-shared-ledger-default-rtdb.asia-southeast1.firebasedatabase.app'})
+ db=firebase.database()
+ const auth=firebase.auth()
+ $('login').onclick=()=>auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>$('msg').textContent=e.message)
+ $('exit').onclick=$('logout').onclick=()=>auth.signOut()
+ auth.onAuthStateChanged(u=>{
+ if(user&&user.uid!==u?.uid){location.reload();return}
+ user=u;$('login').hidden=!!u
+ if(!u){$('msg').textContent='登入後即可使用帳本，首次加入請向擁有者取得授權。';return}
+ $('me').textContent=u.email;$('uid').value=u.uid;$('join').hidden=false;$('msg').textContent='正在確認帳本權限…'
+ db.ref('.info/connected').on('value',s=>{connected=!!s.val();$('badge').textContent=connected?'● 已連線':'○ 離線'})
+ const ledger=db.ref('ledger')
+ function listen(){
+ ledger.on('value',snap=>{
+ let value=snap.val()||{};opening=value.opening||0
+ rows=Object.entries(value.entries||{}).map(([id,r])=>({...r,id})).sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id))
+ $('app').hidden=$('account').hidden=false;$('gate').hidden=true;render()
+ },()=>lock('尚未取得帳本權限。'))}
+ db.ref('members').on('value',snap=>{
+ $('admin').hidden=false;$('members').replaceChildren()
+ for(let id of Object.keys(snap.val()||{})){
+ let btn=document.createElement('button');btn.className='line neg';btn.textContent='移除 · '+id
+ btn.onclick=()=>{if(confirm('撤銷這位成員的權限？'))guard(()=>db.ref('members/'+id).remove())}
+ $('members').append(btn)}
+ },()=>{})
+ db.ref('members').once('value').then(listen,watch)
+ function watch(){db.ref('members/'+u.uid).on('value',s=>{ledger.off();if(s.val()===true)listen();else lock('等待擁有者授權，核准後將自動開啟帳本。')},()=>lock('無法確認成員權限'))}
+ })
+}
+start().catch(e=>$('msg').textContent=e.message)
+</script></html>
