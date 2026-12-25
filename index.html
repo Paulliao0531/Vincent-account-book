@@ -19,7 +19,7 @@ dialog{margin:auto;width:min(94%,430px);max-height:90dvh}dialog::backdrop{backgr
 .hero{color:white;background:radial-gradient(circle at 95% -25%,#fff1 0 26%,transparent 26% 32%,#fff1 32% 44%,transparent 44%),linear-gradient(110deg,#103f39,#177665);padding:22px}
 .hero strong{display:block;font-size:clamp(26px,7vw,40px);margin:8px 0 18px;overflow-wrap:anywhere}.hero small{color:#c7ede1}
 .hero b{display:block;margin-top:4px;font-size:19px}.hero .row{justify-content:start;gap:12%}
-nav{margin:14px 0;background:#e3ece7;border-radius:15px;padding:4px}nav button{background:transparent;flex:1}
+nav{margin:14px 0;background:#e3ece7;border-radius:15px;padding:4px}nav button{background:transparent;flex:1;white-space:nowrap;padding-inline:4px;font-size:clamp(13px,3.8vw,16px)}
 .grid{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;margin-top:12px;gap:3px}
 .grid button{padding:4px 0;height:48px;font-weight:normal;background:#f7faf8}
 .grid button.today{box-shadow:inset 0 0 0 1.5px #1c977c}
@@ -33,7 +33,8 @@ i{display:block;height:6px;margin-top:4px}i span{display:inline-block;vertical-a
 @media(max-width:410px){article{padding:13px}.grid{gap:2px}.hero b{font-size:16px}button{padding:8px}.hero .row{gap:6%}}
 .exportRow{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
 #exportAll{background:#d4f5de;color:#104d40;font-size:14px;padding:10px 13px}
-#export{flex-shrink:0;color:#116c59}
+#export,#exportMonth{flex-shrink:0;color:#116c59}
+.monthTools{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:12px 0 4px}.monthTools select{width:auto;flex:1;margin:0;min-width:100px}.monthTools small{flex:1;min-width:110px}#monthItems .line>span{min-width:0}
 @media(max-width:360px){h1{font-size:18px}.hero{padding:14px}.exportRow small{font-size:12px}}
 </style>
 <header><h1><img src="./ledger-180.png" width="36" height="36" style="vertical-align:middle" alt=""> 偉哲帳本</h1><span id="badge"></span><button id="account" hidden>帳本設定</button></header>
@@ -45,10 +46,13 @@ i{display:block;height:6px;margin-top:4px}i span{display:inline-block;vertical-a
 <article class="hero"><div class="exportRow"><small id="balanceMonth"></small><button id="exportAll">匯出全部 Excel</button></div><strong id="balance"></strong>
 <div id="startBalance" style="border-top:1px solid #ffffff40;padding:12px 0;overflow-wrap:anywhere"></div>
 <div class="row"><div><small id="inc"></small><b id="plus"></b></div><div><small id="exp"></small><b id="minus"></b></div></div></article>
-<nav><button class="on">月曆</button><button>搜尋</button><button>月報</button></nav>
+<nav><button class="on">月曆</button><button>收支列表</button><button>搜尋</button><button>月報</button></nav>
 <div id="calendar"><article><div class="row"><button aria-label="上個月" id="prev">❮</button><h2 id="month"></h2><button class="muted" id="now">今天</button><button aria-label="下個月" id="next">❯</button></div>
 <div class="grid" id="days"></div><p style="margin-top:12px;text-align:center"><i style="display:inline-block"><span></span></i> 支出　<i style="display:inline-block"><span class="in"></span></i> 收入</p></article>
 <article><div class="row"><h2 id="day"></h2><button class="primary" id="add">＋ 記一筆</button></div><div id="items"></div></article></div>
+<article hidden id="monthList"><div class="row"><button aria-label="上個月" id="monthPrev">❮</button><h2 id="listMonth"></h2><button class="muted" id="monthNow">本月</button><button aria-label="下個月" id="monthNext">❯</button></div>
+<div class="monthTools"><select id="monthType" aria-label="收支篩選"><option value="all">全部收支</option><option value="income">僅收入</option><option value="expense">僅支出</option></select><button class="muted" id="exportMonth">匯出 Excel</button></div>
+<div class="row"><small id="monthCount"></small></div><div id="monthItems"></div></article>
 <article hidden id="search"><input type="search" id="query" placeholder="搜尋備註、類別、金額或日期" aria-label="搜尋全部紀錄"><div class="row"><small id="count"></small><button class="muted" id="export">匯出搜尋結果 Excel</button></div><div id="results"></div></article>
 <article hidden id="report"><h2>每月收支比較</h2><br><div class="row"><label>起日<input type="date" id="from"></label><label>迄日<input type="date" id="to"></label></div>
 <div class="row"><select aria-label="收支" id="side"><option>支出</option><option>收入</option></select><select aria-label="類別" id="filter"></select></div><div id="bars"></div></article>
@@ -80,7 +84,7 @@ function monthly(start,end,category,income){
 }
 function list(id,data){
  let box=$(id);box.replaceChildren()
- if(!data.length)box.innerHTML='<p class="blank">'+(id==='items'?'這天還沒有紀錄':'沒有符合的紀錄')+'</p>'
+ if(!data.length)box.innerHTML='<p class="blank">'+(id==='items'?'這天還沒有紀錄':id==='monthItems'?'本月沒有符合的收支紀錄':'沒有符合的紀錄')+'</p>'
  for(let r of data){
  let el=document.createElement('button');el.className='line'
  el.innerHTML='<span><span></span><small></small></span><b></b>'
@@ -88,6 +92,15 @@ function list(id,data){
  el.querySelector('small').textContent=r.date+' · '+r.category
  el.lastChild.textContent=(r.amount>0?'+':'')+money(r.amount);el.lastChild.className=r.amount>0?'pos':'neg'
  el.onclick=()=>edit(r);box.append(el)}
+}
+function monthRecords(month=selected.slice(0,7),type=$('monthType').value){
+ return rows.filter(r=>r.date.slice(0,7)===month&&(type==='all'||(type==='income'?r.amount>0:r.amount<0)))
+}
+function monthList(){
+ let [y,k]=selected.slice(0,7).split('-').map(Number),data=monthRecords(),[a,b]=totals(data)
+ $('listMonth').textContent=y+' 年 '+k+' 月'
+ $('monthCount').textContent=data.length+' 筆 · 收入 '+money(a)+' · 支出 '+money(b)+' · 淨額 '+money(a-b)
+ list('monthItems',data)
 }
 function search(){let data=matches($('query').value),[a,b]=totals(data);$('count').textContent=data.length+' 筆 · 淨額 '+money(a-b);list('results',data)}
 function report(){
@@ -128,7 +141,7 @@ function render(){
  btn.innerHTML=n+'<i>'+(o?'<span></span>':'')+(i?'<span class="in"></span>':'')+'</i>'
  btn.onclick=()=>{selected=date;render();if(!i&&!o)edit()};grid.append(btn)}
  list('items',data.filter(r=>r.date===selected))
- if(!$('search').hidden)search();if(!$('report').hidden)report()
+ if(!$('monthList').hidden)monthList();if(!$('search').hidden)search();if(!$('report').hidden)report()
 }
 function edit(r){
  editing=r;$('title').textContent=r?'編輯紀錄':'記一筆'
@@ -136,15 +149,16 @@ function edit(r){
  $('kind').selectedIndex=r?.amount>0?1:0;$('cat').value=r?.category||'食';$('del').hidden=!r
  $('editor').showModal();$('amount').focus()
 }
-function page(i){document.querySelectorAll('nav button').forEach((b,j)=>{b.classList.toggle('on',i===j);$(['calendar','search','report'][j]).hidden=i!==j});render()}
+function page(i){document.querySelectorAll('nav button').forEach((b,j)=>{b.classList.toggle('on',i===j);$(['calendar','monthList','search','report'][j]).hidden=i!==j});render()}
 document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>page(i))
 for(let id of ['cat','filter'])$(id).innerHTML=(id==='filter'?'<option value="">全部類別</option>':'')+cats.map(x=>'<option>'+x+'</option>').join('')
 $('from').value=move(selected.slice(0,7),-5)+'-01';$('to').value=selected
 $('kind').onchange=()=>$('cat').value=$('kind').selectedIndex?'薪資':'食'
 $('report').onchange=report;$('query').oninput=search
-$('prev').onclick=()=>{selected=move(selected,-1)+'-01';render()}
-$('next').onclick=()=>{selected=move(selected,1)+'-01';render()}
-$('now').onclick=()=>{selected=today();render()}
+$('prev').onclick=$('monthPrev').onclick=()=>{selected=move(selected,-1)+'-01';render()}
+$('next').onclick=$('monthNext').onclick=()=>{selected=move(selected,1)+'-01';render()}
+$('now').onclick=$('monthNow').onclick=()=>{selected=today();render()}
+$('monthType').onchange=monthList
 $('add').onclick=()=>edit()
 async function guard(fn){
  if(!connected)return alert('尚未連線，請稍後再試')
@@ -177,6 +191,7 @@ $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(user.uid);$(
 function library(src){return new Promise((ok,fail)=>{let s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>fail(Error('套件載入失敗，請重新整理'));document.head.append(s)})}
 $('exportAll').onclick=()=>downloadExcel(rows,'全部收支')
 $('export').onclick=()=>downloadExcel(matches($('query').value),'搜尋結果')
+$('exportMonth').onclick=()=>downloadExcel(monthRecords(),selected.slice(0,7)+'-'+({all:'全部收支',income:'收入',expense:'支出'}[$('monthType').value]))
 async function downloadExcel(data,scope){
  const initial=opening
  if(!data.length)return alert('沒有可匯出的紀錄')
@@ -208,7 +223,7 @@ async function downloadExcel(data,scope){
 }
 function lock(message){
  $('app').hidden=$('account').hidden=$('admin').hidden=true;$('gate').hidden=false;$('msg').textContent=message
- $('settings').close();$('editor').close();rows=[];opening=0;render();$('results').replaceChildren();$('bars').replaceChildren();$('members').replaceChildren()
+ $('settings').close();$('editor').close();rows=[];opening=0;render();$('monthItems').replaceChildren();$('monthCount').textContent='';$('results').replaceChildren();$('bars').replaceChildren();$('members').replaceChildren()
 }
 async function start(){
  for(let name of ['app','auth','database'])await library('https://www.gstatic.com/firebasejs/10.14.1/firebase-'+name+'-compat.js')
