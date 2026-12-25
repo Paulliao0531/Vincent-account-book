@@ -70,7 +70,8 @@ i{display:block;height:6px;margin-top:4px}i span{display:inline-block;vertical-a
 const $=id=>document.getElementById(id),pad=n=>String(n).padStart(2,'0'),money=n=>n.toLocaleString('zh-TW')
 function today(){let d=new Date();return [d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-')}
 function move(m,n){let [y,k]=m.split('-').map(Number),d=new Date(y,k-1+n,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)}
-const cats=['食','衣','住宿/水/電','日用品','學校/教育','交通','其他','薪資','獎金','零用錢']
+const cats=['食','衣','住宿/水/電','日用品','學校規費/學習','交通','薪資','獎金','父母匯入','租屋補助','其他']
+const categoryAliases=new Map([['零用錢','父母匯入'],['學校/教育','學校規費/學習']])
 let selected=today(),rows=[],opening=0,editing,db,user,connected=false
 function totals(list){return list.reduce(([a,b],r)=>r.amount>0?[a+r.amount,b]:[a,b-r.amount],[0,0])}
 function matches(q){return rows.filter(r=>[r.date,r.note,r.category,Math.abs(r.amount),r.amount>0?'收入':'支出'].join(' ').toLowerCase().includes(q.trim().toLowerCase()))}
@@ -242,7 +243,7 @@ async function start(){
  function listen(){
  ledger.on('value',snap=>{
  let value=snap.val()||{};opening=value.opening||0
- rows=Object.entries(value.entries||{}).map(([id,r])=>({...r,id})).sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id))
+ rows=Object.entries(value.entries||{}).map(([id,r])=>({...r,id,category:categoryAliases.get(r.category)??r.category})).sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id))
  $('app').hidden=$('account').hidden=false;$('gate').hidden=true;render()
  },()=>lock('尚未取得帳本權限。'))}
  db.ref('members').on('value',snap=>{
