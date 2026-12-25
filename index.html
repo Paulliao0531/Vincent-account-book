@@ -42,7 +42,8 @@ i{display:block;height:6px;margin-top:4px}i span{display:inline-block;vertical-a
 <button hidden class="wide primary" id="login">使用 Google 登入</button>
 <div hidden id="join"><label>將成員代碼交給帳本擁有者<input readonly id="uid"></label><button id="copy">複製代碼</button><button id="exit">登出</button></div></article>
 <main hidden id="app">
-<article class="hero"><div class="exportRow"><small>帳戶餘額 · 全部紀錄</small><button id="exportAll">匯出全部 Excel</button></div><strong id="balance"></strong>
+<article class="hero"><div class="exportRow"><small id="balanceMonth"></small><button id="exportAll">匯出全部 Excel</button></div><strong id="balance"></strong>
+<div id="startBalance" style="border-top:1px solid #ffffff40;padding:12px 0;overflow-wrap:anywhere"></div>
 <div class="row"><div><small id="inc"></small><b id="plus"></b></div><div><small id="exp"></small><b id="minus"></b></div></div></article>
 <nav><button class="on">月曆</button><button>搜尋</button><button>月報</button></nav>
 <div id="calendar"><article><div class="row"><button aria-label="上個月" id="prev">❮</button><h2 id="month"></h2><button class="muted" id="now">今天</button><button aria-label="下個月" id="next">❯</button></div>
@@ -59,7 +60,7 @@ i{display:block;height:6px;margin-top:4px}i span{display:inline-block;vertical-a
 <label>備註<input maxlength="200" id="note" placeholder="例如：午餐、車票"></label>
 <div class="row"><button type="button" class="neg" id="del">刪除</button><button class="primary wide" id="save">儲存</button></div></form></dialog>
 <dialog id="settings"><div class="row"><h2>帳本設定</h2><button onclick="this.closest('dialog').close()">✕</button></div><p id="me"></p>
-<div id="admin" hidden><label>期初餘額（不列入收入）<input type="number" id="initial" min="-999999999" max="999999999" required></label><button class="muted" id="set">更新餘額</button><hr>
+<div id="admin" hidden><label>帳本初始餘額（影響所有月份，不列入收入）<input type="number" id="initial" min="-999999999" max="999999999" required></label><button class="muted" id="set">更新初始餘額</button><hr>
 <label>新增共享成員<input id="invite" placeholder="貼上對方登入後的成員代碼"></label><button class="primary" id="allow">授權查看及編修</button><div id="members"></div></div><br><button class="wide muted" id="logout">登出帳本</button></dialog>
 <script>
 const $=id=>document.getElementById(id),pad=n=>String(n).padStart(2,'0'),money=n=>n.toLocaleString('zh-TW')
@@ -95,10 +96,28 @@ function report(){
  $('bars').innerHTML=data.size?'<b>區間合計 NT$ '+money(sum)+'</b>':'請確認起訖日期'
  for(let [m,v] of data){let s=document.createElement('section');s.innerHTML='<p class="row">'+m+'<b>'+money(v)+'</b></p><div><div style="width:'+100*v/peak+'%"></div></div>';$('bars').append(s)}
 }
+function* balances(records,initial,first,last){
+ let sums=new Map(),start=initial
+ for(let r of records){
+  let m=r.date.slice(0,7)
+  if(m<first){start+=r.amount;continue}
+  if(m>last)continue
+  if(!sums.has(m))sums.set(m,[0,0])
+  sums.get(m)[r.amount>0?0:1]+=Math.abs(r.amount)
+ }
+ for(let m=first;m<=last;m=move(m,1)){
+  let [income,expense]=sums.get(m)||[0,0],end=start+income-expense
+  yield [m,start,income,expense,end]
+  if(m===last)break
+  start=end
+ }
+}
 function render(){
  let m=selected.slice(0,7),[y,k]=m.split('-').map(Number),data=rows.filter(r=>r.date.startsWith(m))
- let [a,b]=totals(data),[allIn,allOut]=totals(rows)
- $('balance').textContent='NT$ '+money(opening+allIn-allOut)
+ let [,start,a,b,end]=balances(rows,opening,m,m).next().value
+ $('balanceMonth').textContent=y+' 年 '+k+' 月 · 期末餘額'
+ $('balance').textContent='NT$ '+money(end)
+ $('startBalance').textContent='期初餘額　NT$ '+money(start)
  $('plus').textContent='＋'+money(a);$('minus').textContent='−'+money(b)
  $('inc').textContent=k+' 月收入';$('exp').textContent=k+' 月支出'
  $('month').textContent=y+' 年 '+k+' 月';$('day').textContent=k+' 月 '+Number(selected.slice(-2))+' 日'
@@ -159,6 +178,7 @@ function library(src){return new Promise((ok,fail)=>{let s=document.createElemen
 $('exportAll').onclick=()=>downloadExcel(rows,'全部收支')
 $('export').onclick=()=>downloadExcel(matches($('query').value),'搜尋結果')
 async function downloadExcel(data,scope){
+ const initial=opening
  if(!data.length)return alert('沒有可匯出的紀錄')
  try{
  if(!window.ExcelJS)await library('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js')
@@ -168,6 +188,21 @@ async function downloadExcel(data,scope){
  sheet.getColumn(1).numFmt='yyyy-mm-dd';for(let i of [4,5,6])sheet.getColumn(i).numFmt='#,##0'
  sheet.getRow(1).font={bold:true,color:{argb:'FFFFFFFF'}};sheet.getRow(1).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF116C59'}}
  sheet.autoFilter='A1:H1'
+ if(scope==='全部收支'){
+  let summary=book.addWorksheet('每月收支彙總',{views:[{state:'frozen',ySplit:1}]})
+  summary.columns=['月份','期初餘額','收入','支出','期末餘額'].map(header=>({header,width:18}))
+  let first=data[0].date.slice(0,7),last=today().slice(0,7)
+  for(let r of data){
+   let m=r.date.slice(0,7)
+   if(m<first)first=m
+   if(m>last)last=m
+  }
+  for(let row of balances(data,initial,first,last))summary.addRow(row)
+  for(let i=2;i<=5;i++)summary.getColumn(i).numFmt='#,##0;[Red](#,##0);0'
+  summary.getRow(1).font=sheet.getRow(1).font
+  summary.getRow(1).fill=sheet.getRow(1).fill
+  summary.autoFilter='A1:E1'
+ }
  let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([await book.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));link.download='偉哲帳本-'+scope+'-'+today()+'.xlsx';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),60000)
  }catch(e){alert(e.message)}
 }
