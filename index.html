@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-Hant"><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#114b42"><title>一起記 ｜ 共享帳本</title>
+<meta name="theme-color" content="#114b42"><title>偉哲帳本 ｜ 共享帳本</title>
 <style>
 *{box-sizing:border-box}body{margin:auto;background:#f2f6f3;color:#173f38;font:16px Arial,"Microsoft JhengHei",sans-serif;max-width:1040px;padding:16px 14px 80px}
 header,.row,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -27,20 +27,24 @@ i{display:block;height:6px;margin-top:4px}i span{display:inline-block;vertical-a
 #badge{font-size:13px}#bars section{margin:16px 0}section div{height:12px;border-radius:8px;margin-top:5px;background:#eaf1ec}section div div{background:#209177}
 [hidden]{display:none!important}@media(min-width:760px){#calendar{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;align-items:start}.grid button{height:65px}body{padding:28px}article{padding:24px}}
 @media(max-width:410px){article{padding:13px}.grid{gap:2px}.hero b{font-size:16px}button{padding:8px}.hero .row{gap:6%}}
+.exportRow{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#exportAll{background:#d4f5de;color:#104d40;font-size:14px;padding:10px 13px}
+#export{flex-shrink:0;color:#116c59}
+@media(max-width:360px){h1{font-size:18px}.hero{padding:14px}.exportRow small{font-size:12px}}
 </style>
-<header><h1>◩ 一起記</h1><span id="badge"></span><button id="account" hidden>帳本設定</button></header>
+<header><h1>◩ 偉哲帳本</h1><span id="badge"></span><button id="account" hidden>帳本設定</button></header>
 <article id="gate"><svg width="92" height="88" viewBox="0 0 92 88"><rect x="7" y="9" width="65" height="72" rx="12" fill="#10594b"/><path d="M21 10V80M32 28H59M32 40H49" stroke="#b3e6ca" stroke-width="4"/><circle cx="66" cy="60" r="22" fill="#fac774"/><path d="M56 60H76M66 50V70" stroke="#69431b" stroke-width="4"/></svg>
-<h2>共享生活帳本</h2><p id="msg">正在連線至 Firebase…</p>
+<h2>偉哲帳本</h2><p id="msg">正在連線至 Firebase…</p>
 <button hidden class="wide primary" id="login">使用 Google 登入</button>
 <div hidden id="join"><label>將成員代碼交給帳本擁有者<input readonly id="uid"></label><button id="copy">複製代碼</button><button id="exit">登出</button></div></article>
 <main hidden id="app">
-<article class="hero"><small>帳戶餘額 · 全部紀錄</small><strong id="balance"></strong>
+<article class="hero"><div class="exportRow"><small>帳戶餘額 · 全部紀錄</small><button id="exportAll">匯出全部 Excel</button></div><strong id="balance"></strong>
 <div class="row"><div><small id="inc"></small><b id="plus"></b></div><div><small id="exp"></small><b id="minus"></b></div></div></article>
 <nav><button class="on">月曆</button><button>搜尋</button><button>月報</button></nav>
 <div id="calendar"><article><div class="row"><button aria-label="上個月" id="prev">❮</button><h2 id="month"></h2><button class="muted" id="now">今天</button><button aria-label="下個月" id="next">❯</button></div>
 <div class="grid" id="days"></div><p style="margin-top:12px;text-align:center"><i style="display:inline-block"><span></span></i> 支出　<i style="display:inline-block"><span class="in"></span></i> 收入</p></article>
 <article><div class="row"><h2 id="day"></h2><button class="primary" id="add">＋ 記一筆</button></div><div id="items"></div></article></div>
-<article hidden id="search"><input type="search" id="query" placeholder="搜尋備註、類別、金額或日期" aria-label="搜尋全部紀錄"><div class="row"><small id="count"></small><button class="muted" id="export">匯出 Excel</button></div><div id="results"></div></article>
+<article hidden id="search"><input type="search" id="query" placeholder="搜尋備註、類別、金額或日期" aria-label="搜尋全部紀錄"><div class="row"><small id="count"></small><button class="muted" id="export">匯出搜尋結果 Excel</button></div><div id="results"></div></article>
 <article hidden id="report"><h2>每月收支比較</h2><br><div class="row"><label>起日<input type="date" id="from"></label><label>迄日<input type="date" id="to"></label></div>
 <div class="row"><select aria-label="收支" id="side"><option>支出</option><option>收入</option></select><select aria-label="類別" id="filter"></select></div><div id="bars"></div></article>
 </main>
@@ -148,8 +152,9 @@ $('allow').onclick=()=>guard(async()=>{
 })
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(user.uid);$('copy').textContent='已複製'}catch{$('uid').select()}}
 function library(src){return new Promise((ok,fail)=>{let s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>fail(Error('套件載入失敗，請重新整理'));document.head.append(s)})}
-$('export').onclick=async()=>{
- let data=matches($('query').value)
+$('exportAll').onclick=()=>downloadExcel(rows,'全部收支')
+$('export').onclick=()=>downloadExcel(matches($('query').value),'搜尋結果')
+async function downloadExcel(data,scope){
  if(!data.length)return alert('沒有可匯出的紀錄')
  try{
  if(!window.ExcelJS)await library('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js')
@@ -159,7 +164,7 @@ $('export').onclick=async()=>{
  sheet.getColumn(1).numFmt='yyyy-mm-dd';for(let i of [4,5,6])sheet.getColumn(i).numFmt='#,##0'
  sheet.getRow(1).font={bold:true,color:{argb:'FFFFFFFF'}};sheet.getRow(1).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF116C59'}}
  sheet.autoFilter='A1:H1'
- let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([await book.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));link.download='收支明細-'+today()+'.xlsx';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+ let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([await book.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));link.download='偉哲帳本-'+scope+'-'+today()+'.xlsx';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),60000)
  }catch(e){alert(e.message)}
 }
 function lock(message){
