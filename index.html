@@ -2,10 +2,14 @@
 <html lang="zh-Hant"><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#114b42"><title>偉哲帳本 ｜ 共享帳本</title>
+<meta name="apple-mobile-web-app-title" content="偉哲帳本">
+<link rel="apple-touch-icon" sizes="180x180" href="./ledger-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./ledger-192.png">
+<link rel="manifest" href="./manifest.webmanifest">
 <style>
 *{box-sizing:border-box}body{margin:auto;background:#f2f6f3;color:#173f38;font:16px Arial,"Microsoft JhengHei",sans-serif;max-width:1040px;padding:16px 14px 80px}
 header,.row,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:8px}
-header{margin:4px 0 18px}h1,h2,p{margin:0}h1{font-size:22px;letter-spacing:1px}h2{font-size:18px}small,label,p{font-size:14px;color:#537069;line-height:1.7}
+header{flex-wrap:wrap;margin:4px 0 18px}h1,h2,p{margin:0}h1{font-size:22px;letter-spacing:1px}h2{font-size:18px}small,label,p{font-size:14px;color:#537069;line-height:1.7}
 button,input,select{font:inherit;color:inherit;background:#fff;border:none;border-radius:12px;min-height:44px;padding:10px;min-width:0}
 button{cursor:pointer;font-weight:bold;touch-action:manipulation}button:hover{filter:brightness(.95)}button:disabled{opacity:.5}
 input,select{width:100%;border:1px solid #d3dfda;margin:4px 0 12px}label,.wide{display:block;width:100%}
@@ -32,8 +36,8 @@ i{display:block;height:6px;margin-top:4px}i span{display:inline-block;vertical-a
 #export{flex-shrink:0;color:#116c59}
 @media(max-width:360px){h1{font-size:18px}.hero{padding:14px}.exportRow small{font-size:12px}}
 </style>
-<header><h1>◩ 偉哲帳本</h1><span id="badge"></span><button id="account" hidden>帳本設定</button></header>
-<article id="gate"><svg width="92" height="88" viewBox="0 0 92 88"><rect x="7" y="9" width="65" height="72" rx="12" fill="#10594b"/><path d="M21 10V80M32 28H59M32 40H49" stroke="#b3e6ca" stroke-width="4"/><circle cx="66" cy="60" r="22" fill="#fac774"/><path d="M56 60H76M66 50V70" stroke="#69431b" stroke-width="4"/></svg>
+<header><h1><img src="./ledger-180.png" width="36" height="36" style="vertical-align:middle" alt=""> 偉哲帳本</h1><span id="badge"></span><button id="account" hidden>帳本設定</button></header>
+<article id="gate"><img src="./ledger-192.png" width="92" height="92" alt="">
 <h2>偉哲帳本</h2><p id="msg">正在連線至 Firebase…</p>
 <button hidden class="wide primary" id="login">使用 Google 登入</button>
 <div hidden id="join"><label>將成員代碼交給帳本擁有者<input readonly id="uid"></label><button id="copy">複製代碼</button><button id="exit">登出</button></div></article>
