@@ -43,7 +43,7 @@ i{display:block;height:6px;margin-top:4px}i span{display:inline-block;vertical-a
 <button hidden class="wide primary" id="login">使用 Google 登入</button>
 <div hidden id="join"><label>將成員代碼交給帳本擁有者<input readonly id="uid"></label><button id="copy">複製代碼</button><button id="exit">登出</button></div></article>
 <main hidden id="app">
-<article class="hero"><div class="exportRow"><small id="balanceMonth"></small><button id="exportAll">匯出全部 Excel</button></div><strong id="balance"></strong>
+<label style="display:flex;align-items:center;gap:12px;margin-bottom:10px">查看帳戶<select style="flex:1" id="viewAccount"><option value="cash">現金</option><option value="card">信用卡</option></select></label><article class="hero"><div class="exportRow"><small id="balanceMonth"></small><button id="exportAll">匯出全部 Excel</button></div><strong id="balance"></strong>
 <div id="startBalance" style="border-top:1px solid #ffffff40;padding:12px 0;overflow-wrap:anywhere"></div>
 <div class="row"><div><small id="inc"></small><b id="plus"></b></div><div><small id="exp"></small><b id="minus"></b></div></div></article>
 <nav><button class="on">月曆</button><button>收支列表</button><button>搜尋</button><button>月報</button></nav>
@@ -59,12 +59,12 @@ i{display:block;height:6px;margin-top:4px}i span{display:inline-block;vertical-a
 </main>
 <dialog id="editor"><form id="form"><div class="row"><h2 id="title"></h2><button type="button" onclick="this.closest('dialog').close()">✕</button></div>
 <div class="row"><label>收支<select id="kind"><option>支出</option><option>收入</option></select></label><label>類別<select id="cat"></select></label></div>
-<label>金額（新臺幣）<input type="number" inputmode="numeric" min="1" max="999999999" required id="amount" placeholder="0"></label>
+<label>收支帳戶<select id="payment"><option value="cash">現金</option><option value="card">信用卡</option></select></label><label>金額（新臺幣）<input type="number" inputmode="numeric" min="1" max="999999999" required id="amount" placeholder="0"></label>
 <label>日期<input type="date" required id="date" min="1000-01-01" max="9999-12-31"></label>
 <label>備註<input maxlength="200" id="note" placeholder="例如：午餐、車票"></label>
 <div class="row"><button type="button" class="neg" id="del">刪除</button><button class="primary wide" id="save">儲存</button></div></form></dialog>
 <dialog id="settings"><div class="row"><h2>帳本設定</h2><button onclick="this.closest('dialog').close()">✕</button></div><p id="me"></p>
-<div id="admin" hidden><label>帳本初始餘額（影響所有月份，不列入收入）<input type="number" id="initial" min="-999999999" max="999999999" required></label><button class="muted" id="set">更新初始餘額</button><hr>
+<div id="admin" hidden><label>現金初始餘額（影響所有月份，不列入收入）<input type="number" id="initial" min="-999999999" max="999999999" required></label><button class="muted" id="set">更新初始餘額</button><hr>
 <label>新增共享成員<input id="invite" placeholder="貼上對方登入後的成員代碼"></label><button class="primary" id="allow">授權查看及編修</button><div id="members"></div></div><br><button class="wide muted" id="logout">登出帳本</button></dialog>
 <script>
 const $=id=>document.getElementById(id),pad=n=>String(n).padStart(2,'0'),money=n=>n.toLocaleString('zh-TW')
@@ -73,13 +73,18 @@ function move(m,n){let [y,k]=m.split('-').map(Number),d=new Date(y,k-1+n,1);retu
 const cats=['食','衣','住宿/水/電','日用品','學校規費/學習','交通','薪資','獎金','父母匯入','租屋補助','其他']
 const categoryAliases=new Map([['零用錢','父母匯入'],['學校/教育','學校規費/學習']])
 let selected=today(),rows=[],opening=0,editing,db,user,connected=false
+const accountOf=r=>r?.payment==='card'?'card':'cash'
+const accountName=k=>k==='card'?'信用卡':'現金'
+const currentRows=()=>rows.filter(r=>accountOf(r)===$('viewAccount').value)
+$('viewAccount').value='cash'
+$('viewAccount').onchange=()=>render()
 function totals(list){return list.reduce(([a,b],r)=>r.amount>0?[a+r.amount,b]:[a,b-r.amount],[0,0])}
-function matches(q){return rows.filter(r=>[r.date,r.note,r.category,Math.abs(r.amount),r.amount>0?'收入':'支出'].join(' ').toLowerCase().includes(q.trim().toLowerCase()))}
+function matches(q){return currentRows().filter(r=>[r.date,r.note,r.category,Math.abs(r.amount),r.amount>0?'收入':'支出'].join(' ').toLowerCase().includes(q.trim().toLowerCase()))}
 function monthly(start,end,category,income){
  let sums=new Map()
  if(!start||!end||start>end)return sums
  for(let m=start.slice(0,7);m<=end.slice(0,7);m=move(m,1)){sums.set(m,0);if(m===end.slice(0,7))break}
- for(let r of rows)if(r.date>=start&&r.date<=end&&(!category||r.category===category)&&(r.amount>0)===income){
+ for(let r of currentRows())if(r.date>=start&&r.date<=end&&(!category||r.category===category)&&(r.amount>0)===income){
  let m=r.date.slice(0,7);sums.set(m,sums.get(m)+Math.abs(r.amount))}
  return sums
 }
@@ -90,12 +95,12 @@ function list(id,data){
  let el=document.createElement('button');el.className='line'
  el.innerHTML='<span><span></span><small></small></span><b></b>'
  el.firstChild.firstChild.textContent=r.note||r.category
- el.querySelector('small').textContent=r.date+' · '+r.category
+ el.querySelector('small').textContent=r.date+' · '+r.category+' · '+accountName(accountOf(r))
  el.lastChild.textContent=(r.amount>0?'+':'')+money(r.amount);el.lastChild.className=r.amount>0?'pos':'neg'
  el.onclick=()=>edit(r);box.append(el)}
 }
 function monthRecords(month=selected.slice(0,7),type=$('monthType').value){
- return rows.filter(r=>r.date.slice(0,7)===month&&(type==='all'||(type==='income'?r.amount>0:r.amount<0)))
+ return currentRows().filter(r=>r.date.slice(0,7)===month&&(type==='all'||(type==='income'?r.amount>0:r.amount<0)))
 }
 function monthList(){
  let [y,k]=selected.slice(0,7).split('-').map(Number),data=monthRecords(),[a,b]=totals(data)
@@ -127,8 +132,8 @@ function* balances(records,initial,first,last){
  }
 }
 function render(){
- let m=selected.slice(0,7),[y,k]=m.split('-').map(Number),data=rows.filter(r=>r.date.startsWith(m))
- let [,start,a,b,end]=balances(rows,opening,m,m).next().value
+ let m=selected.slice(0,7),[y,k]=m.split('-').map(Number),active=currentRows(),data=active.filter(r=>r.date.startsWith(m))
+ let [,start,a,b,end]=balances(active,$("viewAccount").value==="cash"?opening:0,m,m).next().value
  $('balanceMonth').textContent=y+' 年 '+k+' 月 · 期末餘額'
  $('balance').textContent='NT$ '+money(end)
  $('startBalance').textContent='期初餘額　NT$ '+money(start)
@@ -145,7 +150,7 @@ function render(){
  if(!$('monthList').hidden)monthList();if(!$('search').hidden)search();if(!$('report').hidden)report()
 }
 function edit(r){
- editing=r;$('title').textContent=r?'編輯紀錄':'記一筆'
+ editing=r;$('payment').value=accountOf(r);$('title').textContent=r?'編輯紀錄':'記一筆'
  $('date').value=r?.date||selected;$('note').value=r?.note||'';$('amount').value=r?Math.abs(r.amount):''
  $('kind').selectedIndex=r?.amount>0?1:0;$('cat').value=r?.category||'食';$('del').hidden=!r
  $('editor').showModal();$('amount').focus()
@@ -167,7 +172,7 @@ async function guard(fn){
 }
 async function write(remove){
  if(remove&&!confirm('確定刪除這筆紀錄？'))return
- let r=editing,data=remove?null:{amount:Number($('amount').value)*($('kind').selectedIndex?1:-1),note:$('note').value.trim(),category:$('cat').value,date:$('date').value,author:user.email}
+ let r=editing,data=remove?null:{payment:$('payment').value,amount:Number($('amount').value)*($('kind').selectedIndex?1:-1),note:$('note').value.trim(),category:$('cat').value,date:$('date').value,author:user.email}
  $('save').disabled=$('del').disabled=true
  await guard(async()=>{
  let ref=db.ref('ledger/entries')
@@ -175,7 +180,7 @@ async function write(remove){
  else{
  let result=await ref.child(r.id).transaction(old=>old&&Object.keys(old).every(k=>old[k]===r[k])?data:undefined,undefined,false)
  if(!result.committed)throw Error('這筆紀錄已變更，請關閉後重新檢視')}
- if(data)selected=data.date
+ if(data){selected=data.date;$('viewAccount').value=data.payment}
  $('editor').close();render()})
  $('save').disabled=$('del').disabled=false
 }
@@ -199,25 +204,28 @@ async function downloadExcel(data,scope){
  try{
  if(!window.ExcelJS)await library('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js')
  let book=new ExcelJS.Workbook(),sheet=book.addWorksheet('收支明細',{views:[{state:'frozen',ySplit:1}]})
- sheet.columns=['日期','月份','類別','收入','支出','淨額','備註','最後編修帳號'].map((header,i)=>({header,width:[15,12,20,16,16,16,40,32][i]}))
- for(let r of data)sheet.addRow([new Date(r.date+'T00:00:00Z'),r.date.slice(0,7),r.category,Math.max(0,r.amount),Math.max(0,-r.amount),r.amount,r.note,r.author])
+ sheet.columns=['日期','月份','類別','收入','支出','淨額','備註','最後編修帳號','收支帳戶'].map((header,i)=>({header,width:[15,12,20,16,16,16,40,32,14][i]}))
+ for(let r of data)sheet.addRow([new Date(r.date+'T00:00:00Z'),r.date.slice(0,7),r.category,Math.max(0,r.amount),Math.max(0,-r.amount),r.amount,r.note,r.author,accountName(accountOf(r))])
  sheet.getColumn(1).numFmt='yyyy-mm-dd';for(let i of [4,5,6])sheet.getColumn(i).numFmt='#,##0'
  sheet.getRow(1).font={bold:true,color:{argb:'FFFFFFFF'}};sheet.getRow(1).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF116C59'}}
- sheet.autoFilter='A1:H1'
+ sheet.autoFilter='A1:I1'
  if(scope==='全部收支'){
   let summary=book.addWorksheet('每月收支彙總',{views:[{state:'frozen',ySplit:1}]})
-  summary.columns=['月份','期初餘額','收入','支出','期末餘額'].map(header=>({header,width:18}))
+  summary.columns=['月份','期初餘額','收入','支出','期末餘額','收支帳戶'].map(header=>({header,width:18}))
   let first=data[0].date.slice(0,7),last=today().slice(0,7)
   for(let r of data){
    let m=r.date.slice(0,7)
    if(m<first)first=m
    if(m>last)last=m
   }
-  for(let row of balances(data,initial,first,last))summary.addRow(row)
+  for(const key of ['cash','card']){
+   const records=data.filter(r=>accountOf(r)===key)
+   for(let row of balances(records,key==='cash'?initial:0,first,last))summary.addRow([...row,accountName(key)])
+  }
   for(let i=2;i<=5;i++)summary.getColumn(i).numFmt='#,##0;[Red](#,##0);0'
   summary.getRow(1).font=sheet.getRow(1).font
   summary.getRow(1).fill=sheet.getRow(1).fill
-  summary.autoFilter='A1:E1'
+  summary.autoFilter='A1:F1'
  }
  let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([await book.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));link.download='偉哲帳本-'+scope+'-'+today()+'.xlsx';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),60000)
  }catch(e){alert(e.message)}
