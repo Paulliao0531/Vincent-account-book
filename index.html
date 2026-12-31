@@ -36,12 +36,15 @@ i{display:block;height:6px;margin-top:4px}i span{display:inline-block;vertical-a
 #export,#exportMonth{flex-shrink:0;color:#116c59}
 .monthTools{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:12px 0 4px}.monthTools select{width:auto;flex:1;margin:0;min-width:100px}.monthTools small{flex:1;min-width:110px}#monthItems .line>span{min-width:0}
 @media(max-width:360px){h1{font-size:18px}.hero{padding:14px}.exportRow small{font-size:12px}}
+#spinner{display:block;margin:20px auto 0;width:28px;height:28px;border:3px solid #d7eee6;border-top-color:#116c59;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#spinner{animation:none}}
 </style>
 <header><h1><img src="./ledger-180.png" width="36" height="36" style="vertical-align:middle" alt=""> 偉哲帳本</h1><span id="badge"></span><button id="account" hidden>帳本設定</button></header>
 <article id="gate"><img src="./ledger-192.png" width="92" height="92" alt="">
-<h2>偉哲帳本</h2><p id="msg">正在連線至 Firebase…</p>
+<h2>偉哲帳本</h2><span id="spinner" aria-hidden="true"></span><p id="msg" role="status">載入中…</p>
 <button hidden class="wide primary" id="login">使用 Google 登入</button>
-<div hidden id="join"><label>將成員代碼交給帳本擁有者<input readonly id="uid"></label><button id="copy">複製代碼</button><button id="exit">登出</button></div></article>
+<div hidden id="join"><label>將成員代碼交給帳本擁有者<input readonly id="uid"></label><button id="copy">複製代碼</button></div><button hidden id="retry" onclick="location.reload()">重試</button><button hidden id="exit">登出</button></article>
 <main hidden id="app">
 <label style="display:flex;align-items:center;gap:12px;margin-bottom:10px">查看帳戶<select style="flex:1" id="viewAccount"><option value="cash">現金</option><option value="card">信用卡</option></select></label><article class="hero"><div class="exportRow"><small id="balanceMonth"></small><button id="exportAll">匯出全部 Excel</button></div><strong id="balance"></strong>
 <div id="startBalance" style="border-top:1px solid #ffffff40;padding:12px 0;overflow-wrap:anywhere"></div>
@@ -238,8 +241,19 @@ async function downloadExcel(data,scope){
  let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([await book.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));link.download='偉哲帳本-'+scope+'-'+today()+'.xlsx';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),60000)
  }catch(e){alert(e.message)}
 }
-function lock(message){
- $('app').hidden=$('account').hidden=$('admin').hidden=true;$('gate').hidden=false;$('msg').textContent=message
+function showGate(mode,message){
+ const waiting=mode==='waiting'
+ $('spinner').hidden=mode!=='loading'
+ $('join').hidden=!waiting
+ $('uid').value=waiting?user.uid:''
+ $('login').hidden=mode!=='login'
+ $('retry').hidden=mode!=='error'
+ $('exit').hidden=!user||!['waiting','error'].includes(mode)
+ $('msg').textContent=message
+ $('gate').hidden=mode==='ready'
+}
+function lock(message,mode='error'){
+ $('app').hidden=$('account').hidden=$('admin').hidden=true;showGate(mode,message)
  $('settings').close();$('editor').close();rows=[];opening=0;render();$('monthItems').replaceChildren();$('monthCount').textContent='';$('results').replaceChildren();$('bars').replaceChildren();$('members').replaceChildren()
 }
 async function start(){
@@ -251,16 +265,17 @@ async function start(){
  $('exit').onclick=$('logout').onclick=()=>auth.signOut()
  auth.onAuthStateChanged(u=>{
  if(user&&user.uid!==u?.uid){location.reload();return}
- user=u;$('login').hidden=!!u
- if(!u){$('msg').textContent='登入後即可使用帳本，首次加入請向擁有者取得授權。';return}
- $('me').textContent=u.email;$('uid').value=u.uid;$('join').hidden=false;$('msg').textContent='正在確認帳本權限…'
+ user=u
+ if(!u)return showGate('login','請使用 Google 帳號登入。')
+ $('me').textContent=u.email;showGate('loading','載入中…')
  db.ref('.info/connected').on('value',s=>{connected=!!s.val();$('badge').textContent=connected?'● 已連線':'○ 離線'})
  const ledger=db.ref('ledger')
  function listen(){
+ if(!$('gate').hidden)showGate('loading','載入中…')
  ledger.on('value',snap=>{
  let value=snap.val()||{};opening=value.opening||0
  rows=Object.entries(value.entries||{}).map(([id,r])=>readEntry(id,r)).sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id))
- $('app').hidden=$('account').hidden=false;$('gate').hidden=true;render()
+ $('app').hidden=$('account').hidden=false;showGate('ready','');render()
  },()=>lock('尚未取得帳本權限。'))}
  db.ref('members').on('value',snap=>{
  $('admin').hidden=false;$('members').replaceChildren()
@@ -270,8 +285,8 @@ async function start(){
  $('members').append(btn)}
  },()=>{})
  db.ref('members').once('value').then(listen,watch)
- function watch(){db.ref('members/'+u.uid).on('value',s=>{ledger.off();if(s.val()===true)listen();else lock('等待擁有者授權，核准後將自動開啟帳本。')},()=>lock('無法確認成員權限'))}
+ function watch(){db.ref('members/'+u.uid).on('value',s=>{ledger.off();if(s.val()===true)listen();else lock('等待擁有者授權，核准後將自動開啟帳本。','waiting')},()=>lock('無法確認成員權限'))}
  })
 }
-start().catch(e=>$('msg').textContent=e.message)
+start().catch(()=>showGate('error','無法載入帳本，請檢查網路後重試。'))
 </script></html>
