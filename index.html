@@ -73,6 +73,12 @@ function move(m,n){let [y,k]=m.split('-').map(Number),d=new Date(y,k-1+n,1);retu
 const cats=['食','衣','住宿/水/電','日用品','學校規費/學習','交通','薪資','獎金','父母匯入','租屋補助','其他']
 const categoryAliases=new Map([['零用錢','父母匯入'],['學校/教育','學校規費/學習']])
 let selected=today(),rows=[],opening=0,editing,db,user,connected=false
+const cardPrefix='卡:'
+function readEntry(id,raw){
+ const card=raw.category.startsWith(cardPrefix)
+ const category=card?raw.category.slice(cardPrefix.length):raw.category
+ return {...raw,id,raw,payment:card?'card':raw.payment,category:categoryAliases.get(category)??category}
+}
 const accountOf=r=>r?.payment==='card'?'card':'cash'
 const accountName=k=>k==='card'?'信用卡':'現金'
 const currentRows=()=>rows.filter(r=>accountOf(r)===$('viewAccount').value)
@@ -168,19 +174,21 @@ $('monthType').onchange=monthList
 $('add').onclick=()=>edit()
 async function guard(fn){
  if(!connected)return alert('尚未連線，請稍後再試')
- try{await fn()}catch(e){alert('未完成：'+e.message)}
+ try{await fn()}catch(e){alert(/permission.denied/i.test(e.message)?'資料庫拒絕操作，未儲存。請先核對收支列表，避免重複記帳。若持續發生，請檢查帳本寫入權限與資料驗證規則。': '未完成：'+e.message)}
 }
 async function write(remove){
  if(remove&&!confirm('確定刪除這筆紀錄？'))return
- let r=editing,data=remove?null:{payment:$('payment').value,amount:Number($('amount').value)*($('kind').selectedIndex?1:-1),note:$('note').value.trim(),category:$('cat').value,date:$('date').value,author:user.email}
+ if($('save').disabled)return
+ const payment=$('payment').value
+ let r=editing,data=remove?null:{amount:Number($('amount').value)*($('kind').selectedIndex?1:-1),note:$('note').value.trim(),category:(payment==='card'?cardPrefix:'')+$('cat').value,date:$('date').value,author:user.email}
  $('save').disabled=$('del').disabled=true
  await guard(async()=>{
  let ref=db.ref('ledger/entries')
  if(!r)await ref.push(data)
  else{
- let result=await ref.child(r.id).transaction(old=>old&&Object.keys(old).every(k=>old[k]===r[k])?data:undefined,undefined,false)
+ let result=await ref.child(r.id).transaction(old=>old&&Object.keys(old).length===Object.keys(r.raw).length&&Object.keys(old).every(k=>old[k]===r.raw[k])?data:undefined,undefined,false)
  if(!result.committed)throw Error('這筆紀錄已變更，請關閉後重新檢視')}
- if(data){selected=data.date;$('viewAccount').value=data.payment}
+ if(data){selected=data.date;$('viewAccount').value=payment}
  $('editor').close();render()})
  $('save').disabled=$('del').disabled=false
 }
@@ -251,7 +259,7 @@ async function start(){
  function listen(){
  ledger.on('value',snap=>{
  let value=snap.val()||{};opening=value.opening||0
- rows=Object.entries(value.entries||{}).map(([id,r])=>({...r,id,category:categoryAliases.get(r.category)??r.category})).sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id))
+ rows=Object.entries(value.entries||{}).map(([id,r])=>readEntry(id,r)).sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id))
  $('app').hidden=$('account').hidden=false;$('gate').hidden=true;render()
  },()=>lock('尚未取得帳本權限。'))}
  db.ref('members').on('value',snap=>{
