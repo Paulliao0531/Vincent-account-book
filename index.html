@@ -3,9 +3,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#114b42"><title>偉哲帳本 ｜ 共享帳本</title>
 <meta name="apple-mobile-web-app-title" content="偉哲帳本">
-<link rel="apple-touch-icon" sizes="180x180" href="./ledger-180.png">
-<link rel="icon" type="image/png" sizes="192x192" href="./ledger-192.png">
-<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="./ledger-180.png?v=mintcoin2">
+<link rel="icon" type="image/png" sizes="192x192" href="./ledger-192.png?v=mintcoin2">
+<link rel="manifest" href="./manifest.webmanifest?v=mintcoin2">
 <style>
 *{box-sizing:border-box}body{margin:auto;background:#f2f6f3;color:#173f38;font:16px Arial,"Microsoft JhengHei",sans-serif;max-width:1040px;padding:16px 14px 80px}
 header,.row,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -40,8 +40,8 @@ i{display:block;height:6px;margin-top:4px}i span{display:inline-block;vertical-a
 @keyframes spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){#spinner{animation:none}}
 </style>
-<header><h1><img src="./ledger-180.png" width="36" height="36" style="vertical-align:middle" alt=""> 偉哲帳本</h1><span id="badge"></span><button id="account" hidden>帳本設定</button></header>
-<article id="gate"><img src="./ledger-192.png" width="92" height="92" alt="">
+<header><h1><img src="./ledger-180.png?v=mintcoin2" width="36" height="36" style="vertical-align:middle" alt=""> 偉哲帳本</h1><span id="badge"></span><button id="account" hidden>帳本設定</button></header>
+<article id="gate"><img src="./ledger-192.png?v=mintcoin2" width="92" height="92" alt="">
 <h2>偉哲帳本</h2><span id="spinner" aria-hidden="true"></span><p id="msg" role="status">載入中…</p>
 <button hidden class="wide primary" id="login">使用 Google 登入</button>
 <div hidden id="join"><label>將成員代碼交給帳本擁有者<input readonly id="uid"></label><button id="copy">複製代碼</button></div><button hidden id="retry" onclick="location.reload()">重試</button><button hidden id="exit">登出</button></article>
